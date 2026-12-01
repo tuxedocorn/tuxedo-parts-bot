@@ -3,3 +3,4 @@ uvicorn[standard]
 anthropic
 requests
 google-cloud-firestore
+google-cloud-speech

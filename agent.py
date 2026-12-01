@@ -36,7 +36,9 @@ mechanic_confirmed true and every photo id of that part.
 "Needs Info" and put what's missing in notes. Otherwise leave match_status empty; a \
 separate review handles matching parts to equipment.
 
-Photos show up as [photo id=...]. If he sends several parts at once, take them one at a time.
+Photos show up as [photo id=...]. Voice notes arrive as [voice note, transcribed]: ...; the \
+transcription can garble part numbers and brand names, so prefer numbers read from a photo, \
+and if a number only came by voice, spell it back in the summary for him to check. If he sends several parts at once, take them one at a time.
 Anything that isn't about parts: say briefly that this number is only for logging parts."""
 
 COMPONENT_TYPES = ["Oil Filter", "Air Filter", "Fuel Filter", "Cabin Filter", "Hydraulic Filter",

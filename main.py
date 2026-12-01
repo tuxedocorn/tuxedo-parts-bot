@@ -12,6 +12,7 @@ from fastapi.responses import PlainTextResponse
 
 import agent
 import store
+import transcribe
 import wa
 
 logging.basicConfig(level=logging.INFO)
@@ -20,7 +21,6 @@ app = FastAPI()
 ALLOWED = {n.strip() for n in os.environ.get("ALLOWED_NUMBERS", "").split(",") if n.strip()}
 DEBOUNCE_SECONDS = float(os.environ.get("DEBOUNCE_SECONDS", "4"))
 UNSUPPORTED = {
-    "audio": "[sent a voice message; the bot can't listen to those yet]",
     "video": "[sent a video; the bot can't watch those yet]",
 }
 
@@ -57,12 +57,26 @@ def _to_entry(msg):
     e = {"id": msg["id"], "ts": int(msg.get("timestamp", time.time())), "media_ids": []}
     if t == "text":
         e["text"] = msg["text"]["body"]
+    elif t == "audio":
+        e["text"] = _voice_text(msg["audio"]["id"])
     elif t == "image":
         e["media_ids"] = [msg["image"]["id"]]
         e["text"] = msg["image"].get("caption", "")
     else:
         e["text"] = UNSUPPORTED.get(t, f"[sent a {t} message the bot can't read]")
     return e
+
+
+def _voice_text(media_id):
+    try:
+        data, _, _ = wa.download_media(media_id)
+        text = transcribe.transcribe(data)
+    except Exception:
+        logging.exception("transcription failed")
+        return "[sent a voice note that couldn't be transcribed; it may be over 1 minute]"
+    if not text:
+        return "[sent a voice note, but no words could be made out]"
+    return f"[voice note, transcribed]: {text}"
 
 
 def handle(msg):

@@ -6,6 +6,8 @@ import requests
 
 API = "https://api.smartsheet.com/2.0"
 SHEET_ID = os.environ.get("PARTS_SHEET_ID", "7657426452172676")
+ASSETS_SHEET_ID = os.environ.get("ASSETS_SHEET_ID", "4420739097907076")
+SPECS_SHEET_ID = os.environ.get("SPECS_SHEET_ID", "4796196548988804")
 
 # Columns the bot may write. Formula columns (Part # Normalized, Interchange Group,
 # Qty Used, On Hand, Fits Assets, Where Label) and Processed are never touched.
@@ -42,6 +44,42 @@ def _cells(fields):
 
 def _norm(s):
     return re.sub(r"[^A-Z0-9]", "", str(s).upper())
+
+
+def _read(sheet_id):
+    """All rows of a sheet as dicts keyed by column title (display values)."""
+    r = requests.get(f"{API}/sheets/{sheet_id}", headers=_headers(), timeout=60)
+    r.raise_for_status()
+    data = r.json()
+    titles = {c["id"]: c["title"] for c in data["columns"]}
+    return [{"row_id": row["id"],
+             **{titles[c["columnId"]]: c.get("displayValue", c.get("value"))
+                for c in row["cells"] if c.get("value") is not None}}
+            for row in data.get("rows", [])]
+
+
+def lookup_asset(query):
+    """Find vehicles/equipment by Asset ID ("69", "#69") or by name, make, model,
+    VIN or notes ("E-450", "John's Silverado"), with each one's parts specs."""
+    q = str(query).strip().lstrip("#").strip()
+    assets = _read(ASSETS_SHEET_ID)
+    hits = [a for a in assets if str(a.get("Asset ID", "")).strip() == q]
+    if not hits:
+        nq = _norm(q)
+        hits = [a for a in assets if nq and nq in _norm(" ".join(
+            str(a.get(k, "")) for k in ("Name", "Make", "Model", "VIN / Serial", "Notes")))]
+    hits = hits[:6]
+    if not hits:
+        return {"found": 0, "note": "No asset matches. Asset IDs are the fleet numbers."}
+    specs = _read(SPECS_SHEET_ID)
+    out = []
+    for a in hits:
+        aid = str(a.get("Asset ID", "")).strip()
+        a.pop("row_id", None)
+        a["specs"] = [{k: v for k, v in sp.items() if k not in ("row_id", "Asset ID")}
+                      for sp in specs if str(sp.get("Asset ID", "")).strip() == aid]
+        out.append(a)
+    return {"found": len(out), "assets": out}
 
 
 def search_parts(query):

@@ -36,10 +36,19 @@ mechanic_confirmed true and every photo id of that part.
 "Needs Info" and put what's missing in notes. Otherwise leave match_status empty; a \
 separate review handles matching parts to equipment.
 
+He may also ask what fits a vehicle or machine, or whether a part is on hand ("do we have an \
+oil filter for 69?"). Numbers like 69 or #69 are fleet Asset IDs. Use lookup_asset: it returns \
+the asset (year, make, model, engine) and its specs, each with Component Type, Interchange \
+Group, OEM Part #, On Hand, Where, and Status. Answer with the part number, how many are on \
+hand, and where. If the spec's Status isn't Confirmed, say the fitment isn't verified yet and \
+to compare against the old part before installing. If nothing is on hand, say so and give the \
+OEM part number so it can be ordered. If no spec exists for that part, say the specs sheet \
+doesn't list it yet. Never guess fitment from memory.
+
 Photos show up as [photo id=...]. Voice notes arrive as [voice note, transcribed]: ...; the \
 transcription can garble part numbers and brand names, so prefer numbers read from a photo, \
 and if a number only came by voice, spell it back in the summary for him to check. If he sends several parts at once, take them one at a time.
-Anything that isn't about parts: say briefly that this number is only for logging parts."""
+Anything that isn't about parts or equipment: say briefly that this number is only for parts."""
 
 COMPONENT_TYPES = ["Oil Filter", "Air Filter", "Fuel Filter", "Cabin Filter", "Hydraulic Filter",
                    "Brake Pads - Front", "Brake Pads - Rear", "Brake Shoes", "Rotor", "Alternator",
@@ -72,6 +81,11 @@ TOOLS = [
      "description": "Search Parts on Hand by part number or description. Returns up to 10 rows.",
      "input_schema": {"type": "object", "properties": {"query": {"type": "string"}},
                       "required": ["query"]}},
+    {"name": "lookup_asset",
+     "description": "Look up a vehicle or piece of equipment by fleet Asset ID (e.g. '69') or by "
+                    "name/make/model/notes, with its parts specs, quantity on hand, and where stored.",
+     "input_schema": {"type": "object", "properties": {"query": {"type": "string"}},
+                      "required": ["query"]}},
     {"name": "add_part",
      "description": "Add a new row to Parts on Hand. Only after the mechanic confirms the summary.",
      "input_schema": {"type": "object", "properties": PART_FIELDS,
@@ -97,6 +111,8 @@ def _photos(ids):
 def _run_tool(name, args):
     if name == "search_parts":
         return sheet.search_parts(args["query"])
+    if name == "lookup_asset":
+        return sheet.lookup_asset(args["query"])
     if name == "add_part":
         row_id = sheet.add_part(_fields(args), _photos(args.get("photo_media_ids")))
         return {"saved": True, "row_id": row_id}
